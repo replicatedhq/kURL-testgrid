@@ -8,6 +8,21 @@ export TESTGRID_AIRGAP
 # local filesystem
 export TESTGRID_KOTS_INTEGRATION_TEST_APPLICATION_AIRGAP_BUNDLE=/opt/kurl-testgrid/kurl-integration-test-application.airgap
 
+# download_installer fetches install.sh and tasks.sh from a kurl URL. It fails
+# the test if either download fails. Without this, an empty install.sh runs
+# as a no-op install that exits 0, and the test only fails ~20 minutes later
+# with cluster_not_ready.
+function download_installer() {
+    local url="$1"
+    if ! retry 5 curl -fsSL -o install.sh "$url" || ! retry 5 curl -fsSL -o tasks.sh "$url/tasks.sh"; then
+        echo "failed to download the kurl installer from $url"
+        send_logs
+        report_failure "kurl_download"
+        report_status_update "failed"
+        exit 1
+    fi
+}
+
 function run_install() {
     echo "preparing test at '$(date)'"
 
@@ -63,8 +78,7 @@ function run_install() {
             exit 1
         fi
     else
-        curl -fsSL "$KURL_URL" > install.sh
-        curl -fsSL "$KURL_URL/tasks.sh" > tasks.sh
+        download_installer "$KURL_URL"
     fi
 
     echo "running kurl install at '$(date)'"
@@ -119,8 +133,7 @@ function run_upgrade() {
             exit 1
         fi
     else
-        curl -fsSL "$KURL_UPGRADE_URL" > install.sh
-        curl -fsSL "$KURL_UPGRADE_URL/tasks.sh" > tasks.sh
+        download_installer "$KURL_UPGRADE_URL"
     fi
 
     echo "running kurl upgrade at '$(date)'"
@@ -517,6 +530,15 @@ function report_failure() {
 }
 
 function wait_for_cluster_ready() {
+    if ! command -v kubectl >/dev/null 2>&1; then
+        echo "kubectl not found after the kurl install"
+        report_failure "kubectl_missing"
+        report_status_update "failed"
+        collect_debug_info_after_kurl || true
+        send_logs
+        exit 1
+    fi
+
     i=0
     while true
     do
