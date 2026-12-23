@@ -12,12 +12,12 @@
     "start": "cross-env NODE_OPTIONS=--max-old-space-size=4096 webpack serve --config webpack.config.js --progress --color --env ${NODE_ENV:-development}"
   },
   "devDependencies": {
-    "@babel/cli": "^8.0.6",
+    "@babel/cli": "^8.1.8",
     "@babel/core": "^8.0.6",
     "@babel/plugin-proposal-decorators": "^8.0.2",
     "@babel/preset-env": "^8.0.6",
     "@babel/preset-react": "^8.0.1",
-    "@typescript-eslint/parser": "^8.70.0",
+    "@typescript-eslint/parser": "^8.77.0",
     "autoprefixer": "^10.6.1",
     "axios": "^1.20.0",
     "babel-loader": "^10.1.1",
