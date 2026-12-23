@@ -8,11 +8,12 @@ import (
 
 func Test_getInstallerURL(t *testing.T) {
 	tests := []struct {
-		name        string
-		url         string
-		kurlVersion string
-		want        string
-		wantErr     bool
+		name          string
+		url           string
+		kurlVersion   string
+		pinnedVersion string
+		want          string
+		wantErr       bool
 	}{
 		{
 			name: "prod url",
@@ -31,6 +32,20 @@ func Test_getInstallerURL(t *testing.T) {
 			want: "https://staging.kurl.sh/0441370",
 		},
 		{
+			name:          "spec pins a different installer version",
+			url:           "https://kurl.sh/01ceb6c",
+			want:          "https://kurl.sh/01ceb6c",
+			kurlVersion:   "v2026.12.19-0-rc-pr1-abc1234",
+			pinnedVersion: "v2024.07.02-0",
+		},
+		{
+			name:          "spec pins the same installer version",
+			url:           "https://kurl.sh/01ceb6c",
+			want:          "https://kurl.sh/version/v2026.12.19-0-rc-pr1-abc1234/01ceb6c",
+			kurlVersion:   "v2026.12.19-0-rc-pr1-abc1234",
+			pinnedVersion: "v2026.12.19-0-rc-pr1-abc1234",
+		},
+		{
 			name:    "broken url",
 			url:     "hello world",
 			wantErr: true,
@@ -40,7 +55,7 @@ func Test_getInstallerURL(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := require.New(t)
 
-			got, err := getInstallerURL(tt.url, tt.kurlVersion)
+			got, err := getInstallerURL(tt.url, tt.kurlVersion, tt.pinnedVersion)
 			if tt.wantErr {
 				req.Error(err)
 			} else {
@@ -54,11 +69,12 @@ func Test_getInstallerURL(t *testing.T) {
 
 func Test_getBundleFromURL(t *testing.T) {
 	tests := []struct {
-		name        string
-		url         string
-		kurlVersion string
-		want        string
-		wantErr     bool
+		name          string
+		url           string
+		kurlVersion   string
+		pinnedVersion string
+		want          string
+		wantErr       bool
 	}{
 		{
 			name: "prod url",
@@ -77,6 +93,20 @@ func Test_getBundleFromURL(t *testing.T) {
 			want: "https://staging.kurl.sh/bundle/0441370.tar.gz",
 		},
 		{
+			name:          "spec pins a different installer version",
+			url:           "https://kurl.sh/01ceb6c",
+			want:          "https://kurl.sh/bundle/01ceb6c.tar.gz",
+			kurlVersion:   "v2026.12.19-0-rc-pr1-abc1234",
+			pinnedVersion: "v2024.07.02-0",
+		},
+		{
+			name:          "spec pins the same installer version",
+			url:           "https://kurl.sh/01ceb6c",
+			want:          "https://kurl.sh/bundle/version/v2026.12.19-0-rc-pr1-abc1234/01ceb6c.tar.gz",
+			kurlVersion:   "v2026.12.19-0-rc-pr1-abc1234",
+			pinnedVersion: "v2026.12.19-0-rc-pr1-abc1234",
+		},
+		{
 			name:    "broken url",
 			url:     "hello world",
 			wantErr: true,
@@ -86,7 +116,7 @@ func Test_getBundleFromURL(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := require.New(t)
 
-			got, err := getBundleFromURL(tt.url, tt.kurlVersion)
+			got, err := getBundleFromURL(tt.url, tt.kurlVersion, tt.pinnedVersion)
 			if tt.wantErr {
 				req.Error(err)
 			} else {

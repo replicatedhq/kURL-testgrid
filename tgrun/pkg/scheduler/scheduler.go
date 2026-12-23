@@ -149,13 +149,13 @@ func Run(schedulerOptions types.SchedulerOptions) error {
 			}
 
 			if instance.Airgap || schedulerOptions.Airgap {
-				upgradeURLString, err := getBundleFromURL(string(upgradeURL), schedulerOptions.KurlVersion)
+				upgradeURLString, err := getBundleFromURL(string(upgradeURL), schedulerOptions.KurlVersion, pinnedInstallerVersion(*instance.UpgradeSpec))
 				if err != nil {
 					return errors.Wrapf(err, "generate airgap url from upgrade url %s", upgradeURL)
 				}
 				upgradeURL = []byte(upgradeURLString)
 			} else {
-				upgradeURLString, err := getInstallerURL(string(upgradeURL), schedulerOptions.KurlVersion)
+				upgradeURLString, err := getInstallerURL(string(upgradeURL), schedulerOptions.KurlVersion, pinnedInstallerVersion(*instance.UpgradeSpec))
 				if err != nil {
 					return errors.Wrapf(err, "generate versioned url from upgrade url %s", upgradeURL)
 				}
@@ -173,13 +173,13 @@ func Run(schedulerOptions types.SchedulerOptions) error {
 		}
 
 		if instance.Airgap || schedulerOptions.Airgap {
-			installerURLString, err := getBundleFromURL(string(installerURL), schedulerOptions.KurlVersion)
+			installerURLString, err := getBundleFromURL(string(installerURL), schedulerOptions.KurlVersion, pinnedInstallerVersion(instance.InstallerSpec))
 			if err != nil {
 				return errors.Wrapf(err, "generate airgap url from installer url %s", installerURL)
 			}
 			installerURL = []byte(installerURLString)
 		} else {
-			installerURLString, err := getInstallerURL(string(installerURL), schedulerOptions.KurlVersion)
+			installerURLString, err := getInstallerURL(string(installerURL), schedulerOptions.KurlVersion, pinnedInstallerVersion(instance.InstallerSpec))
 			if err != nil {
 				return errors.Wrapf(err, "generate versioned url from installer url %s", installerURL)
 			}
@@ -341,28 +341,44 @@ func stringInSlice(s string, slice []string) bool {
 	return false
 }
 
-func getInstallerURL(url, kurlVersion string) (string, error) {
+// pinnedInstallerVersion returns the spec's kurl.installerVersion, or "" if the
+// spec does not pin one.
+func pinnedInstallerVersion(spec kurlv1beta1.InstallerSpec) string {
+	if spec.Kurl == nil {
+		return ""
+	}
+	return spec.Kurl.InstallerVersion
+}
+
+// getInstallerURL turns the URL kurl.sh returned for a spec into the URL the
+// test VM downloads. With kurlVersion set (tgrun queue --kurl-version), the URL
+// is versioned as {host}/version/{kurlVersion}/{id}. A spec that pins a
+// different kurl.installerVersion keeps the unversioned URL: the API serves the
+// pinned version for it, and the kurlVersion build may not exist on that host.
+func getInstallerURL(url, kurlVersion, pinnedVersion string) (string, error) {
 	matches := urlRegexp.FindStringSubmatch(url)
 
 	if len(matches) != 3 {
 		return "", fmt.Errorf("unable to parse url %q", url)
 	}
 
-	if kurlVersion == "" {
+	if kurlVersion == "" || (pinnedVersion != "" && pinnedVersion != kurlVersion) {
 		return url, nil
 	}
 
 	return fmt.Sprintf("%s/version/%s/%s", matches[1], kurlVersion, matches[2]), nil
 }
 
-func getBundleFromURL(url, kurlVersion string) (string, error) {
+// getBundleFromURL is getInstallerURL for airgap bundles, with the same rule
+// for specs that pin kurl.installerVersion.
+func getBundleFromURL(url, kurlVersion, pinnedVersion string) (string, error) {
 	matches := urlRegexp.FindStringSubmatch(url)
 
 	if len(matches) != 3 {
 		return "", fmt.Errorf("unable to parse url %q", url)
 	}
 
-	if kurlVersion == "" {
+	if kurlVersion == "" || (pinnedVersion != "" && pinnedVersion != kurlVersion) {
 		return fmt.Sprintf("%s/bundle/%s.tar.gz", matches[1], matches[2]), nil
 	}
 
